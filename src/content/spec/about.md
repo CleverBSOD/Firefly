@@ -1,27 +1,58 @@
-# 关于我 / About Me
+## Q：这是一个什么网站？
 
-你好！我是 **夏叶** ，一个在数字世界中默默无闻的一片叶子。
+A：这里是 **CleverBSOD Blogs**，一个由我个人维护的独立博客。这里主要用来记录我的日常折腾、技术实践、网站搭建以及一些个人兴趣内容。
 
-## 🛠️ 关于本站
+## Q：站长是谁？
 
-这个网站使用 **Astro** 框架构建，采用了 [Firefly](https://github.com/CuteLeaf/Firefly) 模板，Firefly 是基于 [Fuwari](https://github.com/saicaca/fuwari) 的二次开发。
+A：我是这个网站的站长 **Clever BSOD**。
 
-**Firefly** 是一款基于 Astro 框架和 Fuwari 模板开发的清新美观且现代化个人博客主题模板，专为技术爱好者和内容创作者设计。该主题融合了现代 Web 技术栈，提供了丰富的功能模块和高度可定制的界面，让您能够轻松打造出专业且美观的个人博客网站。
+## Q：这里主要会发布什么内容？
 
+A：主要包括以下几类内容：
 
-**🖥️在线预览： [Firefly - Demo site](https://firefly.cuteleaf.cn/)**
+- 网站搭建与维护
+- Linux、Windows 以及服务器相关内容
+- 编程与技术折腾记录
+- 网络服务与工具使用心得
+- 动漫、Galgame 等个人兴趣内容
+- 日常生活中的一些记录与分享
 
-**📝Firefly使用文档： [https://docs-firefly.cuteleaf.cn](https://docs-firefly.cuteleaf.cn/)**
+## Q：为什么要自己搭建博客？
 
-**⭐Firefly开源地址：[https://github.com/CuteLeaf/Firefly](https://github.com/CuteLeaf/Firefly)** 
+A：CSDN过于恶心，顺便有着免费的服务器，于是就有了这个网站。
 
-**⭐Fuwari开源地址：[https://github.com/saicaca/fuwari](https://github.com/saicaca/fuwari)**
+## Q：我可以注册吗？
 
-::github{repo="CuteLeaf/Firefly"}
+A：Of course.使用正常的邮箱就可以得到本站的账号。
 
-::github{repo="saicaca/fuwari"}
+但是没有必要。
 
----
+## Q：这个网站使用什么程序？
 
-*感谢你的来访！希望在这里能找到对你有用的内容！*
+A：原站使用 **Halo** 作为博客系统（Cloudflare CDN 防护），当前静态复刻版基于 **Astro + [Firefly](https://github.com/CuteLeaf/Firefly)** 构建并部署于 **Netlify**。
 
+## Q：为什么会写这些文章？
+
+A：很多时候只是因为自己折腾到了某个东西，解决了一个问题，或者发现了一个有意思的东西。
+
+把这些过程记录下来，一方面方便以后自己查阅，另一方面也希望能够给遇到相同问题的人提供一点参考。
+
+## Q：本站的内容都是原创的吗？
+
+A：本站的文章以我的个人记录和原创内容为主。
+
+对于引用的资料、图片或其他第三方内容，会尽可能注明来源。部分技术文章也可能会参考官方文档以及其他公开资料。
+
+## Q：网站以后会更新什么？
+
+A：本站会随缘更新。
+
+## 最后
+
+感谢你来到这里。
+
+这里没有什么特别宏大的目标，只是想认真经营一个属于自己的小站。
+
+希望本站能够一直保留下去，记录一些技术上的折腾，也记录一些值得留下来的东西。
+
+**感谢你的访问，也欢迎你常来看看。**

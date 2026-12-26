@@ -1,4 +1,6 @@
 ---
+import fs from "node:fs";
+import path from "node:path";
 import { Icon } from "astro-icon/components";
 import BilibiliGrid from "@/components/pages/bilibili/BilibiliGrid.svelte";
 import { siteConfig } from "@/config";
@@ -21,11 +23,23 @@ const buildTime = formatDateI18n(new Date());
 
 // Bilibili 配置
 const BILIBILI_UID = siteConfig.bilibili?.uid;
-const isConfigured = !!BILIBILI_UID && BILIBILI_UID.trim() !== "";
 
-// 获取 Bilibili 追番 + 追剧数据
+// 优先读取静态追番快照（src/data/bilibili.json），不存在或为空时再尝试通过 UID 拉取
 let animeList: StandardizedAnime[] = [];
-if (BILIBILI_UID) {
+const staticDataPath = path.join(process.cwd(), "src", "data", "bilibili.json");
+if (fs.existsSync(staticDataPath)) {
+	try {
+		const raw = fs.readFileSync(staticDataPath, "utf-8");
+		const parsed = JSON.parse(raw);
+		if (Array.isArray(parsed) && parsed.length > 0) {
+			animeList = parsed as StandardizedAnime[];
+		}
+	} catch (error) {
+		console.error("[Bilibili] Failed to read static data:", error);
+	}
+}
+
+if (animeList.length === 0 && BILIBILI_UID) {
 	try {
 		animeList = await fetchBilibiliList(BILIBILI_UID);
 		console.log(`[Bilibili] Page data: ${animeList.length} items`);
@@ -34,15 +48,19 @@ if (BILIBILI_UID) {
 	}
 }
 
+const isConfigured =
+	animeList.length > 0 || (!!BILIBILI_UID && BILIBILI_UID.trim() !== "");
+
 // 统计数据
 const totalCount = animeList.length;
+const ratedItems = animeList.filter((item) => Number(item.rating) > 0);
 const bilibiliAverageRating =
-	animeList.length > 0
+	ratedItems.length > 0
 		? (
-				animeList.reduce((sum, item) => sum + (Number(item.rating) || 0), 0) /
-				animeList.length
+				ratedItems.reduce((sum, item) => sum + Number(item.rating), 0) /
+				ratedItems.length
 			).toFixed(1)
-		: "0.0";
+		: "—";
 ---
 
 <MainGridLayout title={i18n(I18nKey.bilibili)} description={i18n(I18nKey.bilibiliSubtitle)}>
