@@ -28,7 +28,7 @@ const pages = resolvePageToggles({
 export const siteConfig: SiteConfig = {
 	title: "CleverBSOD的无趣地",
 	subtitle: "令和きれいだー。",
-	site_url: "https://cleverbsod-blog.netlify.app",
+	site_url: "https://blog.madoka1003.com",
 	description: "圆环图书馆镜像站维护者",
 	keywords: [
 		"CleverBSOD",
