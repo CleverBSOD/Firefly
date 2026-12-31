@@ -24,27 +24,29 @@ const buildTime = formatDateI18n(new Date());
 // Bilibili 配置
 const BILIBILI_UID = siteConfig.bilibili?.uid;
 
-// 优先读取静态追番快照（src/data/bilibili.json），不存在或为空时再尝试通过 UID 拉取
+// 优先通过 UID 实时拉取 Bilibili 追番数据；若未配置或拉取失败/为空，则回退到静态快照 src/data/bilibili.json
 let animeList: StandardizedAnime[] = [];
-const staticDataPath = path.join(process.cwd(), "src", "data", "bilibili.json");
-if (fs.existsSync(staticDataPath)) {
-	try {
-		const raw = fs.readFileSync(staticDataPath, "utf-8");
-		const parsed = JSON.parse(raw);
-		if (Array.isArray(parsed) && parsed.length > 0) {
-			animeList = parsed as StandardizedAnime[];
-		}
-	} catch (error) {
-		console.error("[Bilibili] Failed to read static data:", error);
-	}
-}
-
-if (animeList.length === 0 && BILIBILI_UID) {
+if (BILIBILI_UID && BILIBILI_UID.trim() !== "") {
 	try {
 		animeList = await fetchBilibiliList(BILIBILI_UID);
 		console.log(`[Bilibili] Page data: ${animeList.length} items`);
 	} catch (error) {
 		console.error("[Bilibili] Failed to fetch data:", error);
+	}
+}
+
+if (animeList.length === 0) {
+	const staticDataPath = path.join(process.cwd(), "src", "data", "bilibili.json");
+	if (fs.existsSync(staticDataPath)) {
+		try {
+			const raw = fs.readFileSync(staticDataPath, "utf-8");
+			const parsed = JSON.parse(raw);
+			if (Array.isArray(parsed) && parsed.length > 0) {
+				animeList = parsed as StandardizedAnime[];
+			}
+		} catch (error) {
+			console.error("[Bilibili] Failed to read static data:", error);
+		}
 	}
 }
 

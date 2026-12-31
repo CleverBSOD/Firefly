@@ -122,7 +122,7 @@ export const siteConfig: SiteConfig = {
 	bilibili: {
 		// 追番数据已从 blog.madoka1003.com/bangumis 静态复刻到 src/data/bilibili.json；
 		// 后续如需自动实时拉取，可填入你的 Bilibili UID 并移除静态 JSON。
-		uid: "",
+		uid: "1779324702",
 	},
 	bangumi: {
 		userId: "kanamemadoka100",
