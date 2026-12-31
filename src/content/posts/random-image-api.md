@@ -2,29 +2,19 @@
 title: "随机图片 API"
 published: 2026-08-30
 updated: 2026-09-08
-description: "random-image-api 是一个基于 PHP 和 S3 兼容对象存储的随机媒体 API，支持 Cloudflare R2、MinIO 等服务，并通过 SQLite、MySQL 或 PostgreSQL 建立媒体索引。项目支持随机图片 / 视频、目录筛选、横竖图识别、自动方向匹配、CDN / S3 URL 以及私有 Bucket 的 Presigned URL，同时提供 Docker 和 1Panel 部署方式。本文将从实际部署开始，介绍项目配置、API 使用、同步机制、数据库索引与常见问题。"
+description: "基于 PHP、S3 兼容对象存储和数据库索引的随机图片/视频 API。支持 R2、MinIO、目录筛选、横竖图自动匹配、CDN 直链与私有 Bucket 签名，附 Docker / 1Panel 部署和接口用法。"
 tags: [PHP, API, S3, 随机图片]
 category: "默认分类"
 slug: "random-image-api"
 ---
 
-之前我也做过一个随机图片 API，不过随着文件越来越多，维护起来逐渐变得麻烦。
+之前也写过一个随机图片 API，但文件攒多了之后，维护起来越来越烦，干脆推倒重写了一套——就是现在的 `random-image-api`。
 
-所以这次干脆重新设计了一套。
+目标很简单：图片和视频扔进 S3 兼容的对象存储，对外提供一个 `/random` 接口，按条件随机吐出一条媒体文件。
 
-这就是现在的 **random-image-api项目**。
+## 架构思路
 
-它的目标其实很简单：
-
-**从 S3 中管理图片和视频，然后提供一个简单的** `/random` **API，随机返回一个符合条件的媒体文件。**
-
-## 项目简介
-
-`random-image-api` 是一个基于 **PHP + S3 兼容对象存储 + 数据库索引** 的随机媒体 API。
-
-媒体文件保存在 S3、Cloudflare R2、MinIO 等对象存储中，数据库只保存对象索引。API 请求时直接从数据库中随机选择符合条件的媒体，然后返回对象路径、URL，或者通过 HTTP 302 跳转到实际文件。
-
-整体架构如下：
+底层是 **PHP + S3 兼容对象存储 + 数据库索引**。媒体文件依然待在 S3、Cloudflare R2 或 MinIO 里，数据库只存路径和元信息；API 请求打过来时直接查库随机挑一条，返回路径、完整 URL，或者用 HTTP 302 跳到实际文件。
 
 ```text
 S3 / R2 / MinIO
@@ -45,30 +35,22 @@ S3 / R2 / MinIO
  CDN / S3
 ```
 
-## 准备项目
+## 准备与配置
 
-首先将项目上传到服务器：
+先把代码拉到服务器上，复制一份环境变量配置：
 
 ```bash
 git clone https://github.com/CleverBSOD/random-image-api.git
-
 cd random-image-api
-```
-
-复制环境变量配置：
-
-```bash
 cp .env.example .env
 chmod 600 .env
 ```
 
-然后根据自己的对象存储修改 `.env`。
+然后按自己的对象存储改 `.env`。
 
----
+### 配置 S3
 
-## 配置 S3
-
-最重要的几个配置：
+核心的几个变量：
 
 ```dotenv
 S3_ENDPOINT=https://s3.example.com
@@ -78,7 +60,7 @@ S3_ACCESS_KEY=
 S3_SECRET_KEY=
 ```
 
-如果使用 Cloudflare R2，例如：
+用 Cloudflare R2 的话可以这样写：
 
 ```dotenv
 S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
@@ -87,7 +69,7 @@ S3_REGION=auto
 S3_ADDRESSING_STYLE=virtual
 ```
 
-MinIO 则可以：
+MinIO 则是：
 
 ```dotenv
 S3_ENDPOINT=https://minio.example.com
@@ -96,11 +78,7 @@ S3_REGION=us-east-1
 S3_ADDRESSING_STYLE=path
 ```
 
-项目支持 `path` 和 `virtual` 两种 S3 寻址方式。
-
-如果只使用公开 Bucket，可以不配置 Access Key。
-
-如果 Bucket 是私有的，则需要配置：
+`path` 和 `virtual` 两种寻址方式都支持。只用公开 Bucket 可以不填 Access Key；私有 Bucket 则需要配置：
 
 ```dotenv
 S3_ACCESS_KEY=your_access_key
@@ -109,25 +87,15 @@ S3_SECRET_KEY=your_secret_key
 
 程序会在需要时生成 Presigned URL。
 
----
+### 限制同步目录
 
-## 限制同步目录
-
-如果整个 Bucket 里还有其他文件，建议配置：
+如果 Bucket 里还混着别的东西，建议指定前缀：
 
 ```dotenv
 S3_PREFIX=wallpapers
 ```
 
-这样同步时只处理：
-
-```text
-wallpapers/
-```
-
-下面的对象。
-
-例如：
+这样同步时只会处理 `wallpapers/` 下面的对象，比如：
 
 ```text
 wallpapers/
@@ -136,114 +104,51 @@ wallpapers/
 └── game/
 ```
 
-这样不仅可以减少同步时间，也可以避免把无关对象加入随机索引。
+既能省点同步时间，也免得无关文件混进随机池。
 
----
+### 首次同步
 
-## 首次同步
-
-配置完成后，执行：
+改完配置后跑一下：
 
 ```bash
 php sync.php
 ```
 
-同步程序会：
-
-1. 调用 S3 `ListObjectsV2`
-2. 找到对象
-3. 判断是图片还是视频
-4. 对图片识别横图、竖图或正方形
-5. 将对象写入数据库
-6. 清理已经不存在的旧索引
-
-同步完成后会输出类似：
+脚本会调 `ListObjectsV2` 拉对象列表，区分图片和视频、识别图片是横图/竖图还是正方形，写入数据库，顺带清掉已经不存在的旧索引。完成后大概会输出这样一行：
 
 ```text
 同步完成：索引 1234 个对象，移除 12 条过期记录。
 ```
 
-图片方向识别只会读取对象开头的一部分数据，而不是下载整个文件。当前实现读取前 256 KiB，并使用 `getimagesizefromstring()` 判断尺寸。
-
----
+识别方向时不会把整张图下载下来。目前的实现只读对象前 256 KiB 数据，再用 `getimagesizefromstring()` 判尺寸。
 
 ## Docker 部署
 
-项目也提供了 Docker Compose 部署方式。推荐在1Panel上部署，非常方便。
+项目带了 Docker Compose 配置，懒得手动搭环境的话，直接塞进 1Panel 里管比较省事。编排里包含三个服务：`web` 提供 HTTP API，`sync` 负责对象存储同步，`init-db` 负责初始化数据库。媒体文件仍留在 S3 / R2 / MinIO，Docker 卷只存数据库索引。
 
-整体包含：
-
-```text
-web
-sync
-init-db
-```
-
-其中：
-
-- `web` 提供 HTTP API
-- `sync` 负责对象存储同步
-- `init-db` 初始化数据库
-
-媒体文件仍然保存在 S3 / R2 / MinIO，Docker 卷只保存数据库索引。
-
-在 1Panel 中可以：
-
-```text
-容器
-  ↓
-编排
-  ↓
-创建编排
-```
-
-选择项目目录后使用项目中的 `docker-compose.yml`。
-
-默认 Web 服务绑定：
-
-```text
-127.0.0.1:8080
-```
-
-如果 8080 已经被占用，可以修改：
+在 1Panel 里按 `容器 -> 编排 -> 创建编排` 走一遍，选中项目目录里的 `docker-compose.yml` 就行。Web 服务默认绑定 `127.0.0.1:8080`，端口冲突了就改 `.env` 里的：
 
 ```dotenv
 HTTP_PORT=8080
 ```
 
----
+## 域名、HTTPS 和测试
 
-## 配置域名和 HTTPS
+在 1Panel 建个网站（例如 `random.example.com`），反向代理到 `http://127.0.0.1:8080`，再申请 HTTPS 证书。
 
-在 1Panel 中创建网站，例如：
-
-```text
-random.example.com
-```
-
-然后配置反向代理：
-
-```text
-http://127.0.0.1:8080
-```
-
-最后申请 HTTPS 证书。
-
-测试：
+先测健康检查：
 
 ```bash
 curl https://random.example.com/healthz
 ```
 
-如果返回正常，说明 Web 服务已经运行。
-
-然后测试随机 API：
+正常返回就说明服务起来了，接着测一下随机接口：
 
 ```bash
 curl 'https://random.example.com/random?type=url&form=text'
 ```
 
-或者：
+或者直接按横图拉一张下来：
 
 ```bash
 curl -L \
@@ -251,25 +156,15 @@ curl -L \
   -o random-image.jpg
 ```
 
----
+## API 用法
 
-## API 快速使用
+最基础的调用就是 `GET /random`，默认返回随机图片。
 
-最简单：
-
-```http
-GET /random
-```
-
-默认返回随机图片。
-
-JSON：
+返回 JSON：
 
 ```bash
 curl 'https://example.com/random'
 ```
-
-返回：
 
 ```json
 {
@@ -277,19 +172,19 @@ curl 'https://example.com/random'
 }
 ```
 
-返回纯文本：
+返回纯文本路径：
 
 ```bash
 curl 'https://example.com/random?form=text'
 ```
 
-直接返回完整 URL：
+返回完整 URL 纯文本：
 
 ```bash
 curl 'https://example.com/random?type=url&form=text'
 ```
 
-直接作为图片地址：
+直接丢进 `<img>` 标签里用：
 
 ```html
 <img
@@ -300,158 +195,46 @@ curl 'https://example.com/random?type=url&form=text'
 
 ## FAQ
 
-### Q：为什么不直接每次扫描 S3？
+### 为什么不直接每次扫 S3，非要接个数据库？
 
-API 请求本身只需要“随机选择一个符合条件的对象”，没必要每次都扫描整个 Bucket。
+请求本身只是随机挑一个对象，每次都去扫一遍 Bucket 没必要。扫描挪给后台同步脚本，数据库里只存 `object_key`、`content`、`orientation` 和 `random_token`，接口查库就能做目录筛选、类型筛选、方向筛选和随机选取，不用实时碰对象存储。
 
-项目采用数据库索引，将对象存储的扫描操作放到后台同步任务中，API 请求只查询索引。
+### SQLite 够用吗？
 
----
+够用，也是默认最省事的方案。后面真有迁移需求的话，项目也支持 MySQL 和 PostgreSQL。
 
-### Q：为什么要数据库？
+### 图片流量会走 PHP 吗？
 
-数据库保存对象的：
+不会。PHP 只负责挑记录、拼 URL、返回结果或者发 302；真正的图片和视频由 S3、R2、MinIO 或 CDN 直接吐出去，不拖累 PHP 这边的带宽。
 
-```text
-object_key
-content
-orientation
-random_token
-```
+### 刚传的新图为什么没有马上出现？
 
-这样 API 就可以直接进行：
+因为索引不是实时同步的，要等同步脚本重新扫一遍入库。
 
-```text
-目录筛选
-媒体类型筛选
-方向筛选
-随机选择
-```
+### 私有 Bucket 怎么用？
 
-而不用实时操作对象存储，保证性能。
+配置好 `S3_ACCESS_KEY` 和 `S3_SECRET_KEY`。在没配公共 URL 的情况下，程序会自动生成临时的 Presigned URL。
 
----
+### 支持哪些对象存储？
 
-### Q：SQLite 能不能用？
+走的是 S3 兼容接口，AWS S3、Cloudflare R2、MinIO 和其他实现兼容 S3 API 的服务都能用。
 
-可以。SQLite是默认方案，同时也是最省事的方案。
-
-项目同时支持 MySQL 和 PostgreSQL，因此后续需要迁移时也有选择。
-
----
-
-### Q：为什么图片没有经过 PHP？
-
-PHP 只负责：
-
-```text
-找到文件
-↓
-生成 URL
-↓
-返回 / 302
-```
-
-真正的图片或视频由 S3、R2、MinIO 或 CDN 负责传输。
-
-这样可以避免 PHP Web 服务承担大量媒体流量。
-
----
-
-### Q：新上传的图片为什么没有立即出现？
-
-因为数据库索引不是实时同步的。
-
----
-
-### Q：私有 Bucket 可以用吗？
-
-配置：
-
-```dotenv
-S3_ACCESS_KEY=...
-S3_SECRET_KEY=...
-```
-
-在没有配置公共 URL 的情况下，程序会为对象生成临时签名 URL。
-
----
-
-### Q：支持哪些对象存储？
-
-项目使用 S3 兼容 API，因此可以用于 AWS S3、Cloudflare R2、MinIO，以及其他实现兼容 S3 接口的对象存储。
-
----
-
-### Q：如何重新识别所有图片方向？
+### 怎么重新识别所有图片方向？
 
 ```bash
 php sync.php --refresh-orientation
 ```
 
-这会强制重新读取图片数据并更新方向索引。
+会强制重读图片头部数据，更新数据库里的方向索引。
+
+### 为什么 `/random?orientation=portrait` 返回 404？
+
+手动指定方向走的是严格匹配，当前目录下没有符合条件的图就会直接返回 `404`。不想报错的话用 `orientation=auto`，没有对应方向会自动降级到任意方向。
+
+### 怎么只随机某个目录？
+
+传 `dir` 参数就行，比如 `/random?dir=wallpaper`，子目录则是 `/random?dir=wallpaper/anime`。这个参数会被限制在 `S3_PREFIX` 范围内，同时禁止 `..` 路径穿越。
 
 ---
 
-### Q：为什么 `/random?orientation=portrait` 返回 404？
-
-手动指定方向时，项目采用严格匹配。
-
-如果当前目录下没有符合条件的图片，就返回：
-
-```http
-404
-```
-
-而：
-
-```http
-orientation=auto
-```
-
-在没有匹配方向时会降级到任意方向。
-
----
-
-### Q：如何只随机某个目录？
-
-使用：
-
-```http
-/random?dir=wallpaper
-```
-
-也可以继续指定子目录：
-
-```http
-/random?dir=wallpaper/anime
-```
-
-`dir` 会被限制在配置好的 `S3_PREFIX` 下，并禁止 `..` 路径穿越。
-
----
-
-## 总结
-
-random-image-api 的核心架构：
-
-```text
-对象存储
-负责存文件
-
-数据库
-负责索引
-
-sync.php
-负责同步
-
-random.php
-负责 API
-
-CDN / S3
-负责真正传输文件
-```
-
-项目地址：
-
-https://github.com/CleverBSOD/random-image-api
+整体分工大概就这样：文件存对象存储，索引存数据库，`sync.php` 管同步，API 管随机和跳转，传输丢给 CDN 或 S3。项目地址：[CleverBSOD/random-image-api](https://github.com/CleverBSOD/random-image-api)。
