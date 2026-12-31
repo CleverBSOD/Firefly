@@ -11,6 +11,7 @@ const getDynamicNavBarConfig = (): NavBarConfig => {
 	links.push(LinkPresets.Home);
 	links.push(LinkPresets.Archive);
 	links.push(LinkPresets.Bilibili);
+	links.push(LinkPresets.Bangumi);
 	links.push(LinkPresets.About);
 
 	return { links } as NavBarConfig;

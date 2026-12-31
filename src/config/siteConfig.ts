@@ -17,7 +17,7 @@ const pages = resolvePageToggles({
 	gallery: false,
 	booknav: false,
 	bilibili: true,
-	bangumi: false,
+	bangumi: true,
 	vndb: false,
 	mal: false,
 
@@ -125,10 +125,10 @@ export const siteConfig: SiteConfig = {
 		uid: "",
 	},
 	bangumi: {
-		userId: "",
+		userId: "kanamemadoka100",
 		mode: "dynamic",
-		apiUrl: "https://api.bangumi.pro",
-		subjectBaseUrl: "https://api.bangumi.pro/subject/",
+		apiUrl: "https://api.bgm.tv",
+		subjectBaseUrl: "https://bangumi.tv/subject/",
 		categoryOrder: ["anime", "book", "music", "game"],
 		nsfw: "hide",
 	},
@@ -158,6 +158,7 @@ export const siteConfig: SiteConfig = {
 			"*.myanimelist.net",
 			"*.vndb.org",
 			"*.rains3.com",
+			"*.bgm.tv",
 		],
 	},
 	feed: {
