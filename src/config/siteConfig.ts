@@ -64,7 +64,7 @@ export const siteConfig: SiteConfig = {
 		followTheme: false,
 		navbarMode: "fixed",
 	},
-	siteStartDate: "2026-08-30",
+	siteStartDate: "2025-10-01T08:00:00+08:00",
 	timezone: "Asia/Shanghai",
 	categoryBar: true,
 	categoryStyle: "rectangle",

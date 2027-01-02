@@ -69,6 +69,7 @@ const lastActivityDate = posts.reduce<Date | null>((latest, post) => {
 const lastPostDate = lastActivityDate ? lastActivityDate.toISOString() : null;
 
 const todayText = i18n(I18nKey.today);
+const runningDaysText = i18n(I18nKey.siteStatsDays);
 
 const stats = [
 	{
@@ -96,7 +97,6 @@ const stats = [
 		icon: "material-symbols:calendar-clock-outline",
 		label: i18n(I18nKey.siteStatsRunningDays),
 		value: 0, // 将由客户端更新
-		suffix: i18n(I18nKey.siteStatsDays).replace("{days}", ""),
 		dynamic: true,
 		id: "running-days",
 	},
@@ -114,7 +114,7 @@ const stats = [
 <WidgetLayout name={i18n(I18nKey.siteStats)} showTitle={showTitle} id="site-stats" class={className} style={style}>
   <div class="flex flex-col gap-2">
     {stats.map((stat) => (
-      <div class="flex items-center justify-between px-3 py-1.5">
+      <div class:list={["flex items-center justify-between px-3 py-1.5", stat.id === "running-days" && "flex-wrap gap-x-2 gap-y-1"]}>
         <div class="flex items-center gap-2.5">
           <div class="text-(--primary) text-xl">
             <Icon name={stat.icon} />
@@ -123,9 +123,9 @@ const stats = [
             {stat.label}
           </span>
         </div>
-        <div class="flex items-center">
+        <div class:list={["flex items-center", stat.id === "running-days" && "ml-auto"]}>
           <span
-            class="text-base font-bold text-neutral-900 dark:text-neutral-100"
+            class:list={["text-base font-bold text-neutral-900 dark:text-neutral-100", stat.id === "running-days" && "text-right tabular-nums"]}
             data-stat-id={stat.id}
           >
             {stat.formatted ? formatNumber(stat.value) : stat.value}
@@ -141,18 +141,38 @@ const stats = [
   </div>
 </WidgetLayout>
 
-<script is:inline define:vars={{ siteStartDate, lastPostDate, todayText }}>
+<script is:inline define:vars={{ siteStartDate, lastPostDate, todayText, runningDaysText }}>
+  const startTime = new Date(siteStartDate).getTime();
+  const locale = document.documentElement.lang.replace(/_/g, "-") || "zh-CN";
+  const timeFormatters = ["hour", "minute", "second"].map((unit) =>
+    new Intl.NumberFormat(locale, {
+      style: "unit",
+      unit,
+      unitDisplay: "short",
+      minimumIntegerDigits: 2,
+      useGrouping: false,
+    })
+  );
+
   function updateDynamicStats() {
     const today = new Date();
 
-    // 更新运行天数
-    const startDate = new Date(siteStartDate);
-    const diffTime = Math.abs(today.getTime() - startDate.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    // 更新运行时长（按绝对时间差计算，避免跨时区或切页导致累积误差）
+    const elapsedSeconds = Number.isFinite(startTime)
+      ? Math.max(0, Math.floor((today.getTime() - startTime) / 1000))
+      : 0;
+    const days = Math.floor(elapsedSeconds / 86400);
+    const hours = Math.floor(elapsedSeconds / 3600) % 24;
+    const minutes = Math.floor(elapsedSeconds / 60) % 60;
+    const seconds = elapsedSeconds % 60;
+    const duration = [
+      runningDaysText.replace("{days}", String(days)),
+      ...[hours, minutes, seconds].map((value, index) => timeFormatters[index].format(value)),
+    ].join(" ");
 
     const runningDaysElements = document.querySelectorAll('[data-stat-id="running-days"]');
     runningDaysElements.forEach((element) => {
-      element.textContent = diffDays.toString();
+      element.textContent = duration;
     });
 
     // 更新最后活动时间
@@ -181,12 +201,7 @@ const stats = [
   // 页面加载时更新
   updateDynamicStats();
 
-  // 防止 Swup 切页重跑脚本时重复注册监听器
-  if (!window.__siteStatsInit) {
-    window.__siteStatsInit = true;
-    // 页面切换时重新更新
-    document.addEventListener("swup:contentReplaced", () => {
-      setTimeout(updateDynamicStats, 100);
-    });
-  }
+  // Swup 切页重跑脚本时，清除旧定时器，保证只存在一个刷新循环。
+  window.clearInterval(window.__siteStatsTimer);
+  window.__siteStatsTimer = window.setInterval(updateDynamicStats, 1000);
 </script>
